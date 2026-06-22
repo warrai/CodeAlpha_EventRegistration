@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Event Registration System</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 20px; background: #f5f5f5; }
+        h1 { color: #333; }
+        h2 { color: #555; margin-top: 30px; }
+        input, textarea { width: 100%; padding: 8px; margin: 6px 0; box-sizing: border-box; }
+        button { background: #4CAF50; color: white; padding: 10px 20px; border: none; cursor: pointer; margin-top: 8px; }
+        button:hover { background: #45a049; }
+        #output { background: white; padding: 15px; margin-top: 20px; border-radius: 5px; white-space: pre-wrap; }
+        .event-card { background: white; padding: 12px; margin: 8px 0; border-radius: 5px; border-left: 4px solid #4CAF50; cursor: pointer; }
+        .event-card:hover { background: #f0fff0; }
+        .event-card h3 { margin: 0 0 5px 0; color: #333; }
+        .event-card p { margin: 2px 0; color: #666; font-size: 14px; }
+        .selected { border-left-color: #ff9800; background: #fff8f0; }
+    </style>
+</head>
+<body>
+    <h1>Event Registration System</h1>
+
+    <h2>Create Event</h2>
+    <input id="name" placeholder="Event Name" />
+    <input id="date" placeholder="Date (YYYY-MM-DD)" />
+    <input id="location" placeholder="Location" />
+    <textarea id="description" placeholder="Description"></textarea>
+    <button onclick="submitEvent()">Create Event</button>
+
+    <h2>All Events <span style="font-size:14px; color:#888">(click an event to select it for registration)</span></h2>
+    <button onclick="getEvents()">Load Events</button>
+    <div id="events-list"></div>
+
+    <h2>Register for Event</h2>
+    <input id="event_id" placeholder="Event ID (auto-filled when you click an event)" readonly style="background:#eee" />
+    <input id="event_name_display" placeholder="Selected Event" readonly style="background:#eee" />
+    <input id="user_id" placeholder="User ID" />
+    <input id="user_name" placeholder="Your Name" />
+    <button onclick="registerEvent()">Register</button>
+
+    <h2>View My Registrations</h2>
+    <input id="view_user_id" placeholder="User ID" />
+    <button onclick="getRegistrations()">View Registrations</button>
+
+    <h2>Output</h2>
+    <div id="output">Results will appear here...</div>
+
+    <script>
+        const base = 'http://127.0.0.1:5000';
+
+        async function submitEvent() {
+            const res = await fetch(`${base}/events`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name: document.getElementById('name').value,
+                    date: document.getElementById('date').value,
+                    location: document.getElementById('location').value,
+                    description: document.getElementById('description').value
+                })
+            });
+            const data = await res.json();
+            document.getElementById('output').innerText = JSON.stringify(data, null, 2);
+            getEvents();
+        }
+
+        async function getEvents() {
+            const res = await fetch(`${base}/events`);
+            const events = await res.json();
+            const list = document.getElementById('events-list');
+            list.innerHTML = '';
+            events.forEach(event => {
+                const card = document.createElement('div');
+                card.className = 'event-card';
+                card.innerHTML = `
+                    <h3>${event.name}</h3>
+                    <p>📅 ${event.date} &nbsp; 📍 ${event.location}</p>
+                    <p>${event.description}</p>
+                    <p style="font-size:12px; color:#aaa">ID: ${event.id}</p>
+                `;
+                card.onclick = () => selectEvent(event.id, event.name, card);
+                list.appendChild(card);
+            });
+        }
+
+        function selectEvent(id, name, card) {
+            document.querySelectorAll('.event-card').forEach(c => c.classList.remove('selected'));
+            card.classList.add('selected');
+            document.getElementById('event_id').value = id;
+            document.getElementById('event_name_display').value = name;
+            document.getElementById('output').innerText = `Selected: ${name}\nID: ${id}\n\nNow fill in your User ID and Name, then click Register.`;
+        }
+
+        async function registerEvent() {
+            const event_id = document.getElementById('event_id').value;
+            if (!event_id) {
+                document.getElementById('output').innerText = 'Please load events and click one to select it first.';
+                return;
+            }
+            const res = await fetch(`${base}/events/${event_id}/register`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    user_id: document.getElementById('user_id').value,
+                    user_name: document.getElementById('user_name').value
+                })
+            });
+            const data = await res.json();
+            document.getElementById('output').innerText = JSON.stringify(data, null, 2);
+        }
+
+        async function getRegistrations() {
+            const res = await fetch(`${base}/users/${document.getElementById('view_user_id').value}/registrations`);
+            const data = await res.json();
+            document.getElementById('output').innerText = JSON.stringify(data, null, 2);
+        }
+
+        // Load events on page load
+        getEvents();
+    </script>
+</body>
+</html>
